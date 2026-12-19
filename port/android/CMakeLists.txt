@@ -40,6 +40,9 @@ target_compile_options(ttt2_platform PRIVATE -Wall -Wextra)
 
 find_package(Threads REQUIRED)
 target_link_libraries(ttt2_platform PUBLIC Threads::Threads)
+if(ANDROID)
+    target_link_libraries(ttt2_platform PUBLIC aaudio log vulkan android)
+endif()
 
 if(ANDROID)
     add_library(ttt2 SHARED "${CMAKE_CURRENT_SOURCE_DIR}/native/ttt2_jni.cpp")
