@@ -21,7 +21,20 @@ set(PLATFORM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../src/platform")
 add_library(ttt2_platform STATIC
     "${PLATFORM_DIR}/posix_memory.cpp"
     "${PLATFORM_DIR}/posix_fault.cpp"
-    "${PLATFORM_DIR}/posix_clock_event.cpp")
+    "${PLATFORM_DIR}/posix_clock_event.cpp"
+    "${PLATFORM_DIR}/runtime_core.cpp"
+    "${PLATFORM_DIR}/audio_vulkan.cpp"
+    "${PLATFORM_DIR}/vulkan_shell.cpp")
+# Portable runtime files that need no PPC/generated headers yet (milestone 2 start).
+add_library(ttt2_runtime_portable STATIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/runtime/guest_time.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/runtime/runtime_math.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/runtime/kernel/guest_heap.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/runtime/kernel/menu_doc.cpp")
+target_include_directories(ttt2_runtime_portable PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/runtime"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/runtime/kernel")
+target_link_libraries(ttt2_platform PUBLIC ttt2_runtime_portable)
 target_include_directories(ttt2_platform PUBLIC "${PLATFORM_DIR}")
 target_compile_options(ttt2_platform PRIVATE -Wall -Wextra)
 
@@ -30,7 +43,7 @@ target_link_libraries(ttt2_platform PUBLIC Threads::Threads)
 
 if(ANDROID)
     add_library(ttt2 SHARED "${CMAKE_CURRENT_SOURCE_DIR}/native/ttt2_jni.cpp")
-    target_link_libraries(ttt2 PRIVATE ttt2_platform vulkan android log)
+    target_link_libraries(ttt2 PRIVATE ttt2_platform vulkan android log aaudio)
     target_compile_options(ttt2 PRIVATE -O3 -Wall -Wextra)
 endif()
 

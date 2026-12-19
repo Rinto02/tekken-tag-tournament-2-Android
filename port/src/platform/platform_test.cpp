@@ -1,6 +1,8 @@
 // Host-side tests for the platform layer. Run on Linux in CI; the Android build only
 // compiles this file (an NDK binary can't run on the CI host).
 #include "platform.h"
+#include "runtime_core.h"
+#include "audio_vulkan.h"
 
 #include <atomic>
 #include <chrono>
@@ -101,10 +103,55 @@ static void TestClockAndEvent() {
     CHECK(woke.load());
 }
 
+static void TestRuntimeCore() {
+    // Logging: sink receives, drain waits.
+    std::atomic<int> logged{0};
+    LogInit(""); LogSetSink([&](LogLevel, const std::string&) { ++logged; });
+    LogPrintf(LogLevel::Info, "test %d", 42); LogDrain(1000);
+    CHECK(logged.load() >= 1);
+    // RwLock + Semaphore + Thread.
+    RwLock rw; rw.LockShared(); rw.UnlockShared();
+    CHECK(rw.TryLockExclusive()); rw.UnlockExclusive();
+    Semaphore sem(0); CHECK(!sem.Wait(10)); sem.Release(); CHECK(sem.Wait(100));
+    std::atomic<int> ran{0};
+    Thread th; CHECK(th.Start([&] { ++ran; }, {"ttt2-test", 0, 0, 0}));
+    CHECK(th.Join(2000)); CHECK(ran.load() == 1);
+    CHECK(CpuCount() >= 1);
+    // Timer periodic.
+    std::atomic<int> ticks{0};
+    Timer timer; CHECK(timer.Start(10, true, [&] { ++ticks; }));
+    SleepMs(55); timer.Stop(); CHECK(ticks.load() >= 2);
+    // File I/O round trip in a temp dir.
+    std::string dir = JoinPath("/tmp", "ttt2-platform-test");
+    CHECK(MakeDirectories(dir));
+    std::string file = JoinPath(dir, "a/b.bin");
+    const char* data = "tekken";
+    CHECK(WriteWholeFile(file, data, 6));
+    CHECK(FileExists(file)); CHECK(FileSize(file) == 6);
+    std::vector<uint8_t> back; CHECK(ReadWholeFile(file, back));
+    CHECK(back.size() == 6 && std::memcmp(back.data(), data, 6) == 0);
+    CHECK(WriteAt(file, 6, "!", 1)); CHECK(FileSize(file) == 7);
+    char buf[8] = {}; CHECK(ReadAt(file, 0, buf, 7)); CHECK(std::memcmp(buf, "tekken!", 7) == 0);
+    CHECK(!ListDirectory(JoinPath(dir, "a")).empty());
+    CHECK(RenameFile(file, JoinPath(dir, "a/c.bin")));
+    CHECK(RemoveFile(JoinPath(dir, "a/c.bin")));
+    // Input merge.
+    PadReset(); PadSetButton(Pad1 | PadTag, true); PadSetAxes(0.5f, -0.5f, 0, 0, 0, 1);
+    PadState pad = PadGet();
+    CHECK(pad.buttons == (Pad1 | PadTag)); CHECK(pad.lx == 0.5f); CHECK(pad.rt == 1.0f);
+    PadSetButton(Pad1, false); CHECK(PadGet().buttons == PadTag);
+    // Audio stub/shell accepts PCM without blocking.
+    CHECK(AudioInit(48000, 2));
+    int16_t pcm[480] = {}; CHECK(AudioSubmit(pcm, 240) == 240);
+    AudioShutdown();
+    LogShutdown();
+}
+
 int main() {
     TestMemory();
     TestWriteWatch();
     TestClockAndEvent();
+    TestRuntimeCore();
     if (g_failures) {
         std::fprintf(stderr, "%d check(s) failed\n", g_failures);
         return 1;

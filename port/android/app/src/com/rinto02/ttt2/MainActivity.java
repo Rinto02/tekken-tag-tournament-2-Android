@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.provider.DocumentsContract;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.*;
 import java.io.File;
@@ -16,6 +17,8 @@ import java.io.FileWriter;
 public class MainActivity extends Activity {
     static { System.loadLibrary("ttt2"); }
     native String nativeBoot(String gameInfo);
+    native void nativeInput(int button, boolean down);
+    native void nativeAxes(float lx,float ly,float rx,float ry,float lt,float rt);
     TextView log; String gameInfo = "not selected"; LinearLayout touch;
     void say(String s){ log.append(s+"\n"); try{ FileWriter w=new FileWriter(new File(getFilesDir(),"log.txt"),true); w.write(s+"\n"); w.close(); }catch(Exception ignored){} }
     @Override protected void onCreate(Bundle b){ super.onCreate(b);
@@ -35,11 +38,15 @@ public class MainActivity extends Activity {
         ScrollView sc=new ScrollView(this); sc.addView(log); col.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         root.addView(col);
         touch=new LinearLayout(this); touch.setOrientation(LinearLayout.HORIZONTAL); touch.setGravity(Gravity.BOTTOM); touch.setVisibility(View.GONE);
-        for(String n:new String[]{"◀","▲","▼","▶","1","2","3","4","TAG","START"}){ Button btn=new Button(this); btn.setText(n); btn.setAlpha(0.75f); btn.setOnClickListener(v->say("touch "+n)); touch.addView(btn); }
+        String[] names={"◀","▲","▼","▶","1","2","3","4","TAG","START"}; int[] bits={4,1,2,8,16,32,64,128,256,512};
+        for(int i=0;i<names.length;i++){ Button btn=new Button(this); btn.setText(names[i]); btn.setAlpha(0.75f); final int bit=bits[i]; final String n=names[i];
+            btn.setOnTouchListener((v,e)->{ if(e.getAction()==MotionEvent.ACTION_DOWN){ nativeInput(bit,true); say("touch down "+n); }
+                else if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL) nativeInput(bit,false); return true; });
+            touch.addView(btn); }
         root.addView(touch,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
         setContentView(root);
         SharedPreferences p=getPreferences(0); gameInfo=p.getString("game","not selected");
-        say("[ttt2-native-v1] launcher ready"); say("game folder: "+gameInfo); say("saves: "+getFilesDir().getAbsolutePath()+"/saves");
+        say("[ttt2-runtime-v1] launcher ready"); say("game folder: "+gameInfo); say("saves: "+getFilesDir().getAbsolutePath()+"/saves");
         new File(getFilesDir(),"saves").mkdirs();
     }
     @Override protected void onActivityResult(int req,int res,Intent data){ super.onActivityResult(req,res,data);
@@ -53,5 +60,22 @@ public class MainActivity extends Activity {
         gameInfo=uri+" files: "+names+(xex?" [xex found]":" [no .xex in top folder]");
         getPreferences(0).edit().putString("game",gameInfo).apply(); say("picked: "+gameInfo);
     }
-    @Override public boolean onKeyDown(int code,KeyEvent e){ say("gamepad/key "+code); return super.onKeyDown(code,e); }
+    int padBit(int code){ switch(code){ case KeyEvent.KEYCODE_DPAD_UP: return 1; case KeyEvent.KEYCODE_DPAD_DOWN: return 2;
+        case KeyEvent.KEYCODE_DPAD_LEFT: return 4; case KeyEvent.KEYCODE_DPAD_RIGHT: return 8;
+        case KeyEvent.KEYCODE_BUTTON_X: return 16; case KeyEvent.KEYCODE_BUTTON_Y: return 32;
+        case KeyEvent.KEYCODE_BUTTON_A: return 64; case KeyEvent.KEYCODE_BUTTON_B: return 128;
+        case KeyEvent.KEYCODE_BUTTON_R1: return 256; case KeyEvent.KEYCODE_BUTTON_START: return 512;
+        case KeyEvent.KEYCODE_BUTTON_SELECT: return 1024; case KeyEvent.KEYCODE_BUTTON_L1: return 2048;
+        case KeyEvent.KEYCODE_BUTTON_L2: return 4096; case KeyEvent.KEYCODE_BUTTON_R2: return 8192;
+        case KeyEvent.KEYCODE_BUTTON_THUMBL: return 16384; case KeyEvent.KEYCODE_BUTTON_THUMBR: return 32768;
+        default: return 0; } }
+    @Override public boolean onKeyDown(int code,KeyEvent e){ int bit=padBit(code); if(bit!=0){ nativeInput(bit,true); say("pad down "+code); return true; } return super.onKeyDown(code,e); }
+    @Override public boolean onKeyUp(int code,KeyEvent e){ int bit=padBit(code); if(bit!=0){ nativeInput(bit,false); return true; } return super.onKeyUp(code,e); }
+    @Override public boolean onGenericMotionEvent(MotionEvent e){
+        if((e.getSource()&android.view.InputDevice.SOURCE_JOYSTICK)==android.view.InputDevice.SOURCE_JOYSTICK){
+            nativeAxes(e.getAxisValue(MotionEvent.AXIS_X),e.getAxisValue(MotionEvent.AXIS_Y),
+                e.getAxisValue(MotionEvent.AXIS_Z),e.getAxisValue(MotionEvent.AXIS_RZ),
+                e.getAxisValue(MotionEvent.AXIS_LTRIGGER),e.getAxisValue(MotionEvent.AXIS_RTRIGGER));
+            return true; }
+        return super.onGenericMotionEvent(e); }
 }
