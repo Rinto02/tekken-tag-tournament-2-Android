@@ -139,7 +139,7 @@ bool Thread::Start(std::function<void()> fn, const ThreadOptions& opts) {
         if (opts.affinityMask) {
             cpu_set_t set; CPU_ZERO(&set);
             for (int i = 0; i < 64; ++i) if (opts.affinityMask & (1ull << i)) CPU_SET(i, &set);
-            pthread_setaffinity_np(pthread_self(), sizeof set, &set);
+            sched_setaffinity(0, sizeof set, &set);
         }
         if (opts.priority) {
             sched_param sp{}; sp.sched_priority = opts.priority > 0 ? 1 : 0;
