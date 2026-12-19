@@ -1,6 +1,11 @@
 # Android port
 
-Status: **milestone 1 in progress.** There is no APK yet and the game does not run on Android.
+Status: **native APK shell boots** (`[ttt2-native-v1]`): own launcher, game-folder picker,
+touch controls, gamepad logging, private saves/log, and the platform layer (guest memory,
+write watch, events, clock) plus Vulkan version check run on device via JNI. The game itself
+does **not** boot yet: generated PPC (`re/ppc`, made from your own game files) is not in this
+repo, and milestones 2-4 below (runtime, audio, Vulkan renderer) remain. No game files are
+bundled in the APK; pick your own Xbox 360 game folder in the launcher.
 
 The PC port is a static recompilation of the Xbox 360 game, built for Windows on Direct3D 11.
 Getting it onto Android means replacing every Windows-specific layer. The build and tests for

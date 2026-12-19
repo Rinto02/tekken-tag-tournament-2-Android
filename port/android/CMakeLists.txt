@@ -28,6 +28,12 @@ target_compile_options(ttt2_platform PRIVATE -Wall -Wextra)
 find_package(Threads REQUIRED)
 target_link_libraries(ttt2_platform PUBLIC Threads::Threads)
 
+if(ANDROID)
+    add_library(ttt2 SHARED "${CMAKE_CURRENT_SOURCE_DIR}/native/ttt2_jni.cpp")
+    target_link_libraries(ttt2 PRIVATE ttt2_platform vulkan android log)
+    target_compile_options(ttt2 PRIVATE -O3 -Wall -Wextra)
+endif()
+
 add_executable(platform_test "${PLATFORM_DIR}/platform_test.cpp")
 target_link_libraries(platform_test PRIVATE ttt2_platform)
 

@@ -40,4 +40,16 @@ jobs:
       - name: Build
         run: cmake --build build-android -j
       - name: Show artifacts
-        run: file build-android/platform_test build-android/libttt2_platform.a
+        run: file build-android/platform_test build-android/libttt2_platform.a build-android/libttt2.so
+
+  apk:
+    name: Native APK (arm64-v8a)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build APK
+        run: bash port/android/build_apk.sh "$GITHUB_WORKSPACE/ttt2-android.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ttt2-android-apk
+          path: ttt2-android.apk
